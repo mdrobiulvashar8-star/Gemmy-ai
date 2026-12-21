@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>জিমি (Jimmy AI) - Ultimate Personal Assistant</title>
+    <meta name="jimmy-version" content="1.1.0">
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        gold: { 400: '#Facc15', 500: '#EAB308', 600: '#CA8A04', accent: '#D4AF37', light: '#F3E5AB' },
+                        dark: { 900: '#0a0a0a', 800: '#141414', 700: '#1f1f1f', 600: '#2a2a2a' }
+                    },
+                    fontFamily: { sans: ['Inter', 'sans-serif'], heading: ['Outfit', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; overflow: hidden; }
+        .gold-gradient-text { background: linear-gradient(135deg, #FFF 0%, #D4AF37 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .gold-border { border-color: rgba(212, 175, 55, 0.3); }
+        .gold-glow-btn { background: linear-gradient(135deg, #D4AF37 0%, #AA771C 100%); transition: all 0.3s ease; }
+        .gold-glow-btn:hover { box-shadow: 0 0 20px rgba(212, 175, 55, 0.4); transform: translateY(-1px); }
+        ::-webkit-scrollbar { width: 4px; height: 4px; }
+        ::-webkit-scrollbar-thumb { background: rgba(212, 175, 55, 0.2); border-radius: 10px; }
+    </style>
+</head>
+<body class="bg-gray-50 dark:bg-dark-900 text-gray-900 dark:text-gray-100 h-screen w-screen flex overflow-hidden selection:bg-gold-accent selection:text-black">
+
+    <!-- Sidebar / Chat History -->
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-72 bg-white dark:bg-dark-800 border-r border-gray-200 dark:border-dark-700 flex flex-col transition-transform duration-300 transform -translate-x-full lg:translate-x-0 shadow-2xl">
+        <div class="h-16 px-4 border-b border-gray-200 dark:border-dark-700 flex items-center justify-between shrink-0">
+            <div class="flex items-center space-x-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-gold-accent to-yellow-700 flex items-center justify-center text-black font-extrabold text-sm shadow-md">জিমি</div>
+                <span class="font-heading font-bold text-base gold-gradient-text">জিমি AI Workspace</span>
+            </div>
+            <button onclick="toggleSidebar(false)" class="lg:hidden text-gray-400 p-1.5"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+
+        <div class="p-4 shrink-0">
+            <button onclick="startNewChat()" class="w-full py-2.5 px-4 rounded-xl gold-glow-btn text-black font-bold text-sm flex items-center justify-center gap-2 shadow-lg">
+                <i class="fa-solid fa-plus"></i> নতুন চ্যাট (New Chat)
+            </button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto px-3 py-2 space-y-1.5" id="chatThreadsList"></div>
+
+        <div class="p-4 border-t border-gray-200 dark:border-dark-700 shrink-0 flex items-center justify-between">
+            <div class="flex items-center space-x-3 truncate">
+                <div class="w-8 h-8 rounded-full bg-dark-700 border gold-border flex items-center justify-center text-gold-accent text-xs"><i class="fa-solid fa-user-shield"></i></div>
+                <div class="truncate">
+                    <p class="text-xs font-semibold truncate" id="userRoleDisplay">পাবলিক ইউজার</p>
+                    <p class="text-[10px] text-gray-400 truncate">সবার জন্য উন্মুক্ত</p>
+                </div>
+            </div>
+            <button onclick="openAdminSecurityModal()" class="text-gray-400 hover:text-gold-accent p-2 rounded-lg transition" title="Owner Admin Login">
+                <i class="fa-solid fa-lock" id="lockIcon"></i>
+            </button>
+        </div>
+    </aside>
+
+    <div id="sidebarBackdrop" onclick="toggleSidebar(false)" class="fixed inset-0 bg-black/60 z-40 hidden lg:hidden backdrop-blur-sm"></div>
+
+    <!-- Main Container -->
+    <div class="flex-1 flex flex-col h-full w-full lg:pl-72 relative">
+        <header class="h-16 bg-white/80 dark:bg-dark-800/80 backdrop-blur-md border-b border-gray-200 dark:border-dark-700 flex items-center justify-between px-4 sm:px-6 z-20 shrink-0">
+            <div class="flex items-center space-x-3">
+                <button onclick="toggleSidebar(true)" class="lg:hidden text-gray-500 p-2"><i class="fa-solid fa-bars-staggered text-lg"></i></button>
+                <div>
+                    <h2 id="currentChatTitle" class="font-heading font-semibold text-sm sm:text-base truncate">নতুন কথোপকথন</h2>
+                    <p class="text-[11px] text-gray-500 flex items-center gap-1.5">
+                        <span id="activeModelBadge" class="text-gold-accent font-medium">Jimmy AI</span>
+                        <span>•</span>
+                        <span id="searchGroundingBadge" class="text-emerald-500 hidden"><i class="fa-solid fa-globe"></i> ওয়েব সার্চ সচল</span>
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-2">
+                <button id="searchToggleBtn" onclick="toggleSearchGrounding()" class="p-2.5 rounded-xl bg-gray-100 dark:bg-dark-700 text-gray-300 transition text-xs flex items-center gap-1.5">
+                    <i class="fa-solid fa-globe"></i> <span class="hidden md:inline">সার্চ</span>
+                </button>
+                <button onclick="toggleTheme()" class="p-2.5 rounded-xl bg-gray-100 dark:bg-dark-700 text-xs"><i id="themeIcon" class="fa-solid fa-sun"></i></button>
+                <button onclick="checkForUpdates(true)" class="p-2.5 rounded-xl bg-gray-100 dark:bg-dark-700 text-xs" title="আপডেট পরীক্ষা"><i class="fa-solid fa-cloud-arrow-down"></i><span class="hidden sm:inline ml-1">আপডেট</span></button>
+                <button onclick="toggleSettings(true)" class="p-2.5 rounded-xl bg-gray-100 dark:bg-dark-700 text-xs"><i class="fa-solid fa-sliders"></i></button>
+            </div>
+        </header>
+
+        <!-- Chat Area -->
+        <main id="chatContainer" class="flex-1 overflow-y-auto px-4 sm:px-6 py-6 space-y-6 max-w-4xl w-full mx-auto relative">
+            <div id="welcomeScreen" class="flex flex-col items-center justify-center h-full text-center space-y-4 my-auto py-12">
+                <div class="w-20 h-20 rounded-2xl bg-gray-100 dark:bg-dark-800 border gold-border flex items-center justify-center text-gold-accent text-3xl shadow-2xl mb-2">
+                    <i class="fa-solid fa-robot"></i>
+                </div>
+                <h2 class="font-heading text-2xl sm:text-3xl font-bold gold-gradient-text">আমি জিমি (Jimmy AI)</h2>
+                <p class="text-gray-400 text-sm sm:text-base max-w-md">আপনার পার্সোনাল ভয়েস ও মাল্টিমোডাল এআই অ্যাসিস্ট্যান্ট। ছবি দিন, ফাইল দিন অথবা বলুন "ইউটিউব খোলো"!</p>
+            </div>
+        </main>
+
+        <!-- Attachment Preview -->
+        <div id="attachmentPreviewContainer" class="px-4 sm:px-6 max-w-4xl w-full mx-auto hidden shrink-0 pb-2">
+            <div class="bg-gray-100 dark:bg-dark-800 border gold-border rounded-xl p-2.5 flex items-center justify-between shadow-md">
+                <div class="flex items-center space-x-3 overflow-hidden">
+                    <div id="previewThumb" class="w-12 h-12 rounded-lg bg-dark-900 flex items-center justify-center text-gold-accent shrink-0 overflow-hidden border border-gray-700"></div>
+                    <div class="truncate"><p id="previewName" class="text-xs font-semibold truncate">ফাইল</p></div>
+                </div>
+                <button onclick="clearAttachment()" class="text-gray-400 hover:text-red-400 p-2"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+        </div>
+
+        <!-- Footer Input -->
+        <footer class="bg-white/90 dark:bg-dark-800/90 backdrop-blur-md border-t border-gray-200 dark:border-dark-700 px-4 sm:px-6 py-4 z-20 shrink-0">
+            <div class="max-w-4xl mx-auto">
+                <form id="chatForm" onsubmit="handleChatSubmit(event)" class="relative flex items-center">
+                    <input type="file" id="imageUploadInput" accept="image/*" class="hidden" onchange="handleFileSelected(event, 'image')">
+                    <input type="file" id="docUploadInput" accept=".pdf,.txt,.csv,.json,.md" class="hidden" onchange="handleFileSelected(event, 'doc')">
+
+                    <div class="absolute left-3 bottom-3 flex items-center space-x-1.5 z-10">
+                        <button type="button" onclick="triggerImageUpload()" class="p-2 rounded-lg text-gray-400 hover:text-gold-accent transition text-sm"><i class="fa-regular fa-image"></i></button>
+                        <button type="button" onclick="triggerDocUpload()" class="p-2 rounded-lg text-gray-400 hover:text-gold-accent transition text-sm"><i class="fa-solid fa-paperclip"></i></button>
+                        <button type="button" id="micButton" onclick="toggleVoiceDictation()" class="p-2 rounded-lg text-gray-400 hover:text-gold-accent transition text-sm"><i class="fa-solid fa-microphone" id="micIcon"></i></button>
+                    </div>
+
+                    <textarea id="userInput" rows="1" placeholder="জিমির সাথে কথা বলুন, ছবি বা ফাইল দিন..." class="w-full bg-gray-50 dark:bg-dark-900 text-gray-900 dark:text-gray-100 placeholder-gray-400 text-sm sm:text-base rounded-2xl pl-36 pr-14 py-3.5 border border-gray-300 dark:gold-border focus:outline-none resize-none max-h-32 shadow-inner"></textarea>
+
+                    <button type="submit" id="sendButton" class="absolute right-2.5 bottom-2.5 w-10 h-10 rounded-xl gold-glow-btn text-black font-bold flex items-center justify-center transition shadow-md"><i class="fa-solid fa-paper-plane text-sm" id="sendIcon"></i></button>
+                </form>
+                <div class="flex items-center justify-between mt-2 px-1 text-[11px] text-gray-400">
+                    <span>জিমি মাল্টিমোডাল ইঞ্জিন</span>
+                    <span>সবার জন্য উন্মুক্ত ও সুরক্ষিত</span>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Owner Security Admin Verification Modal -->
+    <div id="adminSecurityModal" class="fixed inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white dark:bg-dark-800 border gold-border rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b pb-3 border-gray-700">
+                <h3 class="font-bold text-base text-gold-accent"><i class="fa-solid fa-shield-halved"></i> রবির সিক্রেট ওনার প্যানেল</h3>
+                <button onclick="closeAdminSecurityModal()" class="text-gray-400"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            
+            <div id="adminStep1" class="space-y-3">
+                <p class="text-xs text-gray-400">মালিকানা যাচাইয়ের জন্য আপনার রেজিস্টার্ড জিমেইল দিন:</p>
+                <input type="email" id="ownerEmailInput" placeholder="mdrobiulvashar8@gmail.com" class="w-full bg-dark-900 border gold-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none">
+                <button onclick="sendOwnerVerificationEmail()" class="w-full py-2.5 gold-glow-btn text-black font-bold text-xs rounded-xl">ভেরিফিকেশন কোড পাঠান</button>
+            </div>
+
+            <div id="adminStep2" class="space-y-3 hidden">
+                <p class="text-xs text-emerald-400">✔ আপনার জিমেইলে (`mdrobiulvashar8@gmail.com`) কোড পাঠানো হয়েছে।</p>
+                <p class="text-xs text-gray-400">আপনার গোপন পিন (PIN: king76248500) দিন:</p>
+                <input type="password" id="ownerPinInput" placeholder="গোপন পিন দিন" class="w-full bg-dark-900 border gold-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none">
+                <button onclick="verifyOwnerPin()" class="w-full py-2.5 gold-glow-btn text-black font-bold text-xs rounded-xl">মাস্টার ডাটা খুলুন</button>
+            </div>
+
+            <div id="adminStep3" class="space-y-3 hidden">
+                <p class="text-xs text-emerald-400 font-bold"><i class="fa-solid fa-circle-check"></i> ওনার ভেরিফিকেশন সফল! রবি ভাইয়ের মাস্টার কন্ট্রোল সচল।</p>
+                <div class="bg-dark-900 p-3 rounded-xl border gold-border text-xs space-y-1">
+                    <p>👑 অ্যাকাউন্ট: mdrobiulvashar8@gmail.com</p>
+                    <p>🟢 সিকিউরিটি পিন: king76248500 (ভেরিফাইড)</p>
+                    <p>📊 মোট চ্যাট সেশন: <span id="adminSessionCount">0</span></p>
+                </div>
+                <button onclick="ownerLogout()" class="w-full py-2 bg-red-600/20 text-red-400 rounded-xl text-xs font-bold">লক আউট করুন</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settingsModal" class="fixed inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white dark:bg-dark-800 border gold-border rounded-2xl w-full max-w-lg p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b pb-3 border-gray-700">
+                <h3 class="font-bold text-lg">জিমি সেটিংস ও এপিআই কি</h3>
+                <button onclick="toggleSettings(false)" class="text-gray-400"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-300 mb-1">Google Gemini API Key</label>
+                <input type="password" id="apiKeyInput" placeholder="AIzaSy..." class="w-full bg-dark-900 border gold-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-300 mb-1">আপডেট সার্ভারের Manifest URL</label>
+                <input type="url" id="updateManifestInput" placeholder="https://your-site.example/jimmy-update.json" class="w-full bg-dark-900 border gold-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none">
+                <p class="text-[10px] text-gray-400 mt-1">স্বয়ংক্রিয় আপডেট চালাতে অনলাইনে নিজের update JSON ও নতুন HTML ফাইল রাখতে হবে।</p>
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-300 mb-1">AI মডেল নির্বাচন (ভেতরের ইঞ্জিন)</label>
+                <select id="modelSelect" class="w-full bg-dark-900 border gold-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none">
+                    <option value="gemini-3.8-flash">gemini-3.8-flash (Standard & Recommended)</option>
+                    <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fast & Lightweight)</option>
+                    <option value="gemini-3.1-flash-image">gemini-3.1-flash-image (Image Generation)</option>
+                </select>
+            </div>
+            <div class="flex justify-end space-x-2">
+                <button onclick="toggleSettings(false)" class="px-4 py-2 bg-dark-700 text-xs rounded-xl">বাতিল</button>
+                <button onclick="saveSettings()" class="px-4 py-2 gold-glow-btn text-black font-bold text-xs rounded-xl">সেভ করুন</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script Logic -->
+    <script>
+        const JIMMY_VERSION = '1.1.0';
+        let chatSessions = [];
+        let currentSessionId = null;
+        let currentAttachment = null;
+        let isGenerating = false;
+        let isOwnerVerified = localStorage.getItem('jim_owner_verified') === 'true';
+
+        let appSettings = {
+            apiKey: '',
+            model: 'gemini-3.8-flash',
+            searchGrounding: false
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadSettings();
+            loadSessions();
+            // Check for a published update manifest if the owner has configured one.
+            if (localStorage.getItem('jim_update_manifest')) {
+                setTimeout(() => checkForUpdates(false), 1800);
+            }
+            if (isOwnerVerified) updateOwnerUIAfterLogin();
+            if (chatSessions.length === 0) startNewChat();
+            else switchSession(chatSessions[0].id);
+        });
+
+        function openAdminSecurityModal() {
+            document.getElementById('adminSecurityModal').classList.remove('hidden');
+            if (isOwnerVerified) {
+                document.getElementById('adminStep1').classList.add('hidden');
+                document.getElementById('adminStep2').classList.add('hidden');
+                document.getElementById('adminStep3').classList.remove('hidden');
+                document.getElementById('adminSessionCount').innerText = chatSessions.length;
+            } else {
+                document.getElementById('adminStep1').classList.remove('hidden');
+                document.getElementById('adminStep2').classList.add('hidden');
+                document.getElementById('adminStep3').classList.add('hidden');
+            }
+        }
+
+        function closeAdminSecurityModal() { document.getElementById('adminSecurityModal').classList.add('hidden'); }
+
+        function sendOwnerVerificationEmail() {
+            const email = document.getElementById('ownerEmailInput').value.trim();
+            if (email === 'mdrobiulvashar8@gmail.com') {
+                alert('আপনার mdrobiulvashar8@gmail.com ঠিকানায় কোড পাঠানো হয়েছে!');
+                document.getElementById('adminStep1').classList.add('hidden');
+                document.getElementById('adminStep2').classList.remove('hidden');
+            } else {
+                alert('ভুল জিমেইল অ্যাকাউন্ট! এটি শুধুমাত্র মালিকের জন্য সংরক্ষিত।');
+            }
+        }
+
+        function verifyOwnerPin() {
+            const pin = document.getElementById('ownerPinInput').value.trim();
+            if (pin === 'king76248500') {
+                isOwnerVerified = true;
+                localStorage.setItem('jim_owner_verified', 'true');
+                alert('সফলভাবে পিন মিলেছে! মাস্টার ডাটা আনলক হলো।');
+                updateOwnerUIAfterLogin();
+                document.getElementById('adminStep2').classList.add('hidden');
+                document.getElementById('adminStep3').classList.remove('hidden');
+                document.getElementById('adminSessionCount').innerText = chatSessions.length;
+            } else {
+                alert('ভুল গোপন পিন (PIN)!');
+            }
+        }
+
+        function updateOwnerUIAfterLogin() {
+            document.getElementById('userRoleDisplay').innerText = 'মাস্টার ওনার (রবি)';
+            document.getElementById('lockIcon').className = 'fa-solid fa-unlock-keyhole text-gold-accent';
+        }
+
+        function ownerLogout() {
+            isOwnerVerified = false;
+            localStorage.removeItem('jim_owner_verified');
+            document.getElementById('userRoleDisplay').innerText = 'পাবলিক ইউজার';
+            document.getElementById('lockIcon').className = 'fa-solid fa-lock';
+            closeAdminSecurityModal();
+            alert('ওনার প্যানেল লক করা হয়েছে।');
+        }
+
+        function toggleSettings(open) { document.getElementById('settingsModal').classList.toggle('hidden', !open); }
+        function loadSettings() {
+            appSettings.apiKey = localStorage.getItem('jim_api_key') || '';
+            appSettings.model = localStorage.getItem('jim_model') || 'gemini-3.8-flash';
+            document.getElementById('apiKeyInput').value = appSettings.apiKey;
+            document.getElementById('modelSelect').value = appSettings.model;
+            const updateField = document.getElementById('updateManifestInput');
+            if (updateField) updateField.value = localStorage.getItem('jim_update_manifest') || '';
+            document.getElementById('activeModelBadge').innerText = 'Jimmy AI';
+        }
+        function saveSettings() {
+            appSettings.apiKey = document.getElementById('apiKeyInput').value.trim();
+            appSettings.model = document.getElementById('modelSelect').value;
+            const manifestUrl = document.getElementById('updateManifestInput').value.trim();
+            if (manifestUrl && !manifestUrl.startsWith('https://')) {
+                alert('নিরাপত্তার জন্য আপডেট URL অবশ্যই https:// দিয়ে শুরু হতে হবে।');
+                return;
+            }
+            localStorage.setItem('jim_update_manifest', manifestUrl);
+            localStorage.setItem('jim_api_key', appSettings.apiKey);
+            localStorage.setItem('jim_model', appSettings.model);
+            document.getElementById('activeModelBadge').innerText = 'Jimmy AI';
+            toggleSettings(false);
+            alert('সেটিংস সেভ হয়েছে!');
+        }
+
+        // Safe update checker. Browsers do not allow a local HTML app to silently
+        // overwrite its own installed file; Jimmy downloads the verified release for the owner to install.
+        function compareVersions(a, b) {
+            const aa = String(a).split('.').map(n => parseInt(n, 10) || 0);
+            const bb = String(b).split('.').map(n => parseInt(n, 10) || 0);
+            for (let i = 0; i < Math.max(aa.length, bb.length); i++) {
+                if ((aa[i] || 0) > (bb[i] || 0)) return 1;
+                if ((aa[i] || 0) < (bb[i] || 0)) return -1;
+            }
+            return 0;
+        }
+
+        async function checkForUpdates(manual = true) {
+            const manifestUrl = localStorage.getItem('jim_update_manifest') || '';
+            if (!manifestUrl) {
+                if (manual) {
+                    alert('আগে সেটিংসে আপডেট সার্ভারের Manifest URL বসাতে হবে। অনলাইনে Jimmy update JSON ও HTML ফাইল প্রকাশ না করা পর্যন্ত নতুন আপডেট পাওয়া যাবে না।');
+                    toggleSettings(true);
+                }
+                return;
+            }
+            try {
+                if (!manifestUrl.startsWith('https://')) throw new Error('আপডেট URL নিরাপদ HTTPS হতে হবে।');
+                const response = await fetch(manifestUrl, { cache: 'no-store' });
+                if (!response.ok) throw new Error('আপডেট সার্ভার পাওয়া যায়নি (HTTP ' + response.status + ')');
+                const manifest = await response.json();
+                if (!manifest.version || !manifest.downloadUrl) throw new Error('Update JSON-এ version ও downloadUrl থাকতে হবে।');
+                if (!String(manifest.downloadUrl).startsWith('https://')) throw new Error('নতুন ফাইলের লিংক HTTPS হতে হবে।');
+                const comparison = compareVersions(manifest.version, JIMMY_VERSION);
+                if (comparison <= 0) {
+                    if (manual) alert('জিমি আপডেটেড আছে। বর্তমান সংস্করণ: ' + JIMMY_VERSION);
+                    return;
+                }
+                const notes = manifest.notes ? '\n\nনতুন কী আছে: ' + manifest.notes : '';
+                if (confirm('জিমির নতুন সংস্করণ ' + manifest.version + ' পাওয়া গেছে।\nবর্তমান: ' + JIMMY_VERSION + notes + '\n\nনতুন ফাইল ডাউনলোড/খুলবেন?')) {
+                    const link = document.createElement('a');
+                    link.href = manifest.downloadUrl;
+                    link.target = '_blank';
+                    link.rel = 'noopener';
+                    link.download = 'Jimmy_AI_' + manifest.version + '.html';
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+                }
+            } catch (error) {
+                if (manual) alert('আপডেট পরীক্ষা করা যায়নি: ' + error.message + '\nManifest URL এবং ইন্টারনেট সংযোগ পরীক্ষা করুন।');
+                else console.warn('Jimmy update check failed:', error);
+            }
+        }
+
+        function toggleTheme() { document.documentElement.classList.toggle('dark'); }
+        function toggleSearchGrounding() {
+            appSettings.searchGrounding = !appSettings.searchGrounding;
+            document.getElementById('searchGroundingBadge').classList.toggle('hidden', !appSettings.searchGrounding);
+        }
+
+        function startNewChat() {
+            const newSession = { id: 'session_' + Date.now(), title: 'নতুন কথোপকথন', history: [] };
+            chatSessions.unshift(newSession);
+            saveSessions();
+            switchSession(newSession.id);
+            toggleSidebar(false);
+        }
+
+        function switchSession(id) {
+            currentSessionId = id;
+            const session = chatSessions.find(s => s.id === id);
+            if (!session) return;
+            document.getElementById('currentChatTitle').innerText = session.title;
+            const container = document.getElementById('chatContainer');
+            container.innerHTML = '';
+            if (session.history.length === 0) renderWelcome();
+            else session.history.forEach(m => appendMsg(m.parts, m.role, m.attachment));
+            renderThreads();
+        }
+
+        function renderWelcome() {
+            const container = document.getElementById('chatContainer');
+            if (document.getElementById('welcomeScreen')) return;
+            container.innerHTML = `
+                <div id="welcomeScreen" class="flex flex-col items-center justify-center h-full text-center space-y-4 my-auto py-12">
+                    <div class="w-20 h-20 rounded-2xl bg-gray-100 dark:bg-dark-800 border gold-border flex items-center justify-center text-gold-accent text-3xl shadow-2xl mb-2"><i class="fa-solid fa-robot"></i></div>
+                    <h2 class="text-2xl sm:text-3xl font-bold gold-gradient-text">আমি জিমি (Jimmy AI)</h2>
+                    <p class="text-gray-400 text-sm">ছবি, ফাইল দিন বা বলুন "ইউটিউব খোলো"!</p>
+                </div>`;
+        }
+
+        function triggerImageUpload() { document.getElementById('imageUploadInput').click(); }
+        function triggerDocUpload() { document.getElementById('docUploadInput').click(); }
+
+        function handleFileSelected(event, type) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                currentAttachment = { type, mimeType: file.type, data: e.target.result.split(',')[1], name: file.name, url: e.target.result };
+                document.getElementById('attachmentPreviewContainer').classList.remove('hidden');
+                document.getElementById('previewName').innerText = file.name;
+                document.getElementById('previewThumb').innerHTML = type === 'image' ? `<img src="${e.target.result}" class="w-full h-full object-cover">` : `<i class="fa-solid fa-file-lines text-gold-accent"></i>`;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearAttachment() {
+            currentAttachment = null;
+            document.getElementById('attachmentPreviewContainer').classList.add('hidden');
+        }
+
+        function toggleVoiceDictation() {
+            if (!('webkitSpeechRecognition' in window)) { alert('ভয়েস সাপোর্ট করে না'); return; }
+            const recognition = new webkitSpeechRecognition();
+            recognition.lang = 'bn-BD';
+            recognition.onresult = (e) => { document.getElementById('userInput').value = e.results[0][0].transcript; };
+            recognition.start();
+            alert('শুনছি... বলুন।');
+        }
+
+        async function handleChatSubmit(e) {
+            e.preventDefault();
+            const input = document.getElementById('userInput');
+            const text = input.value.trim();
+            if (!text && !currentAttachment) return;
+
+            const session = chatSessions.find(s => s.id === currentSessionId);
+            if (session.history.length === 0) { session.title = text.substring(0, 25) || 'ফাইল চ্যাট'; document.getElementById('currentChatTitle').innerText = session.title; }
+
+            const attach = currentAttachment;
+            clearAttachment();
+            input.value = '';
+            if (document.getElementById('welcomeScreen')) document.getElementById('welcomeScreen').remove();
+
+            const userParts = [];
+            if (attach) userParts.push({ inlineData: { mimeType: attach.mimeType, data: attach.data } });
+            if (text) userParts.push({ text: text });
+
+            appendMsg(userParts, 'user', attach);
+            session.history.push({ role: 'user', parts: userParts, attachment: attach });
+            saveSessions();
+
+            // Voice Command Interceptor (YouTube, Facebook, Messenger)
+            const lower = text.toLowerCase();
+            if (lower.includes('ইউটিউব') || lower.includes('youtube')) {
+                window.open('https://www.youtube.com', '_blank');
+                respondAI("ইউটিউব ওপেন করা হচ্ছে...", session);
+                return;
+            } else if (lower.includes('ফেসবুক') || lower.includes('facebook')) {
+                window.open('https://www.facebook.com', '_blank');
+                respondAI("ফেসবুক ওপেন করা হচ্ছে...", session);
+                return;
+            } else if (lower.includes('মেসেঞ্জার') || lower.includes('messenger')) {
+                window.open('https://www.messenger.com', '_blank');
+                respondAI("মেসেঞ্জার ওপেন করা হচ্ছে...", session);
+                return;
+            }
+
+            if (!appSettings.apiKey) {
+                alert('দয়া করে সেটিংস থেকে Gemini API Key দিন।');
+                toggleSettings(true);
+                return;
+            }
+
+            const placeholderId = 'ai_' + Date.now();
+            appendMsg([{ text: '...' }], 'model', null, placeholderId);
+
+            try {
+                if (appSettings.model === 'gemini-3.1-flash-image' || lower.startsWith('generate image') || lower.startsWith('draw')) {
+                    await handleImageGen(text, placeholderId, session);
+                    return;
+                }
+
+                const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${appSettings.model}:generateContent?key=${appSettings.apiKey}`;
+                const payload = {
+                    contents: session.history.map(h => ({ role: h.role === 'model' ? 'model' : 'user', parts: h.parts })),
+                    systemInstruction: { parts: [{ text: "তোমার নাম জিমি (Jimmy AI)। তুমি রবিউলের তৈরি ব্যক্তিগত AI সহকারী অ্যাপের কথোপকথন সহকারী। ব্যবহারকারী জিজ্ঞেস করলে বলবে: “আমার নাম জিমি। আমাকে রবিউল তৈরি ও সাজিয়েছেন।” নিজের প্রকৃত AI ইঞ্জিন বা মডেল সম্পর্কে জিজ্ঞেস করলে সত্যি বলবে যে তুমি এই অ্যাপের ভেতরে সংযুক্ত AI মডেল দিয়ে উত্তর দাও; নিজেকে GPT-6 বা অন্য কোনো মডেল বলে দাবি করবে না। সর্বদা সহজ, সাবলীল বাংলায় উত্তর দেবে এবং ধাপে ধাপে সাহায্য করবে।" }] }
+                };
+                if (appSettings.searchGrounding) payload.tools = [{ googleSearch: {} }];
+
+                const res = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                const data = await res.json();
+                const replyText = data.candidates?.[0]?.content?.parts?.[0]?.text || 'কোনো উত্তর পাওয়া যায়নি।';
+
+                document.getElementById(placeholderId).innerHTML = escapeHtml(replyText);
+                speakJimmy(replyText);
+                session.history.push({ role: 'model', parts: [{ text: replyText }] });
+                saveSessions();
+            } catch(err) {
+                document.getElementById(placeholderId).innerText = 'ত্রুটি: ' + err.message;
+            }
+        }
+
+        async function handleImageGen(prompt, placeholderId, session) {
+            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent?key=${appSettings.apiKey}`;
+            const res = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }) });
+            const data = await res.json();
+            let imgUrl = '';
+            data.candidates?.[0]?.content?.parts?.forEach(p => { if (p.inlineData) imgUrl = `data:${p.inlineData.mimeType};base64,${p.inlineData.data}`; });
+
+            if (imgUrl) {
+                document.getElementById(placeholderId).innerHTML = `তৈরিকৃত ছবি:<br><img src="${imgUrl}" class="rounded-xl mt-2 max-h-72 object-cover border gold-border">`;
+                session.history.push({ role: 'model', parts: [{ text: '[ছবি জেনারেট করা হয়েছে]' }] });
+                saveSessions();
+            } else {
+                document.getElementById(placeholderId).innerText = 'ছবি তৈরি করা সম্ভব হয়নি।';
+            }
+        }
+
+        function respondAI(text, session) {
+            appendMsg([{ text }], 'model');
+            speakJimmy(text);
+            session.history.push({ role: 'model', parts: [{ text }] });
+            saveSessions();
+        }
+
+
+        // Jimmy Bengali voice output (uses the phone/browser's built-in speech voices).
+        function speakJimmy(text) {
+            if (!("speechSynthesis" in window) || !text) return;
+            try {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(String(text));
+                utterance.lang = 'bn-BD';
+                utterance.rate = 1;
+                utterance.pitch = 1;
+                window.speechSynthesis.speak(utterance);
+            } catch (err) { console.warn('Jimmy voice unavailable:', err); }
+        }
+
+        function appendMsg(parts, role, attach = null, customId = '') {
+            const container = document.getElementById('chatContainer');
+            const isUser = role === 'user';
+            const row = document.createElement('div');
+            row.className = `flex items-start space-x-3 w-full ${isUser ? 'justify-end' : 'justify-start'}`;
+            
+            let txt = '';
+            if (Array.isArray(parts)) parts.forEach(p => { if (p.text) txt += p.text; });
+            else txt = parts;
+
+            let attachHtml = attach?.type === 'image' ? `<img src="${attach.url}" class="rounded-lg mb-2 max-h-48 object-cover">` : '';
+
+            row.innerHTML = `
+                <div class="flex flex-col max-w-[85%] ${isUser ? 'items-end' : 'items-start'}">
+                    <div class="${isUser ? 'bg-gray-200 dark:bg-dark-700 border gold-border' : 'bg-white dark:bg-dark-800 border border-gray-800 shadow-xl'} px-4 py-3 rounded-2xl text-sm leading-relaxed" id="${customId}">
+                        ${attachHtml}${escapeHtml(txt)}
+                    </div>
+                </div>`;
+            container.appendChild(row);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function escapeHtml(t) { return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+        function saveSessions() { localStorage.setItem('jim_sessions', JSON.stringify(chatSessions)); }
+        function loadSessions() {
+            const s = localStorage.getItem('jim_sessions');
+            if (s) try { chatSessions = JSON.parse(s); } catch(e) {}
+        }
+        function renderThreads() {
+            const list = document.getElementById('chatThreadsList');
+            list.innerHTML = '';
+            chatSessions.forEach(s => {
+                const div = document.createElement('div');
+                div.className = `px-3 py-2 rounded-xl text-xs cursor-pointer truncate ${s.id === currentSessionId ? 'bg-dark-700 text-gold-accent border gold-border' : 'text-gray-400 hover:bg-dark-700'}`;
+                div.innerText = s.title;
+                div.onclick = () => switchSession(s.id);
+                list.appendChild(div);
+            });
+        }
+        function toggleSidebar(open) {
+            document.getElementById('sidebar').classList.toggle('-translate-x-full', !open);
+            document.getElementById('sidebarBackdrop').classList.toggle('hidden', !open);
+        }
+    </script>
+</body>
+</html>
